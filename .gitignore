@@ -1,0 +1,36 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+
+# Downloaded images and archives
+data/
+datasets/
+train_images/
+test_images/
+train.csv
+sample_submission.csv
+*.zip
+
+# Training outputs and weights
+results/
+chay_*/
+ket_qua*/
+paddy_*/
+*.weights.h5
+*.h5
+*.keras
+*.ckpt*
+*.pt
+*.pth
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+kaggle.json
+.DS_Store
+Thumbs.db
