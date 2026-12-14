@@ -7,7 +7,7 @@ __pycache__/
 .pytest_cache/
 
 # Downloaded images and archives
-data/
+data/*
 datasets/
 train_images/
 test_images/
@@ -34,3 +34,7 @@ paddy_*/
 kaggle.json
 .DS_Store
 Thumbs.db
+
+# Track dataset metadata and the LFS archive
+!/data/README.md
+!/data/paddy-disease-classification.zip

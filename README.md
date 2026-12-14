@@ -127,3 +127,7 @@ Kiến trúc này có **5 lớp tích chập**. Các bài Paddy Doctor và Paddy
 - PaddyNet: An Improved Deep Convolutional Neural Network for Automated Disease Identification on Visual Paddy Leaf Images. DOI [10.14569/IJACSA.2023.01406122](https://doi.org/10.14569/IJACSA.2023.01406122).
 
 Mã được điều chỉnh từ notebook CNN để dùng Keras hiện tại, đọc CSV, chia phân tầng 70/15/15, tăng cường ảnh riêng trên train, lưu checkpoint và xuất kết quả. Bản sao giấy phép Apache-2.0 của nguồn tham khảo nằm trong LICENSE-PaddyDoctor.txt. Điều kiện sử dụng dữ liệu nằm trên trang cuộc thi Kaggle.
+
+## Lưu bộ dữ liệu bằng Git LFS
+
+Kho đã có cấu hình Git LFS cho ZIP tại `data/paddy-disease-classification.zip`. Xem [hướng dẫn tải ZIP dữ liệu lên từ Windows](data/README.md). File dữ liệu được tải từ máy giữ bản ZIP, sau khi kiểm tra quyền phân phối theo điều kiện cuộc thi.
