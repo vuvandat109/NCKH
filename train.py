@@ -3,6 +3,7 @@
 Adapted from paddydoc/paddy-doctor-dataset/cnn.ipynb (Apache-2.0).
 Changes: current Keras imports and optimizer API, CSV-based stratified splits,
 training-only augmentation, best-validation checkpoint, and evaluation exports.
+Additional options: learning rate, categorical loss, plateau schedule and early stopping.
 See LICENSE-PaddyDoctor.txt for the upstream license.
 """
 import argparse
@@ -18,7 +19,7 @@ from tensorflow.keras import layers as L
 from tensorflow.keras.preprocessing.image import ImageDataGenerator
 
 
-def build(size, classes):
+def build(size, classes, learning_rate=0.001, loss="binary_crossentropy", lr_policy="inverse"):
     layers = [L.Input((size, size, 3))]
     for filters, repeats, pool in [(32, 1, 3), (64, 2, 2), (128, 2, 2)]:
         for _ in range(repeats):
@@ -37,12 +38,14 @@ def build(size, classes):
         L.Dense(classes, activation="softmax"),
     ])
     model = tf.keras.Sequential(layers)
-    lr = tf.keras.optimizers.schedules.InverseTimeDecay(
-        0.001, 1, 0.001 / 100
-    )
+    lr = learning_rate
+    if lr_policy == "inverse":
+        lr = tf.keras.optimizers.schedules.InverseTimeDecay(
+            learning_rate, 1, learning_rate / 100
+        )
     model.compile(
         tf.keras.optimizers.Adam(lr),
-        "binary_crossentropy",
+        loss,
         metrics=[tf.keras.metrics.CategoricalAccuracy(name="accuracy")],
     )
     return model
@@ -55,7 +58,15 @@ def main():
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--size", type=int, default=256)
     parser.add_argument("--batch", type=int, default=32)
+    parser.add_argument("--lr", type=float, default=0.001)
+    parser.add_argument("--loss", choices=["binary_crossentropy", "categorical_crossentropy"],
+                        default="binary_crossentropy")
+    parser.add_argument("--lr-policy", choices=["inverse", "plateau"], default="inverse")
+    parser.add_argument("--patience", type=int, default=0,
+                        help="Stop after this many epochs without higher val_accuracy; 0 disables.")
     args = parser.parse_args()
+    if args.size < 12 or args.batch < 1 or args.epochs < 1 or args.lr <= 0 or args.patience < 0:
+        parser.error("size >= 12, batch >= 1, epochs >= 1, lr > 0, patience >= 0 are required.")
 
     tf.keras.utils.set_random_seed(123)
     df = pd.read_csv(args.data / "train.csv")
@@ -80,6 +91,11 @@ def main():
     (args.out / "config.json").write_text(json.dumps(dict(
         classes=classes, size=args.size, batch=args.batch,
         epochs=args.epochs, seed=123, tensorflow=tf.__version__,
+        learning_rate=args.lr, loss=args.loss, lr_policy=args.lr_policy,
+        early_stopping_patience=args.patience,
+        lr_factor=0.5 if args.lr_policy == "plateau" else None,
+        lr_patience=3 if args.lr_policy == "plateau" else None,
+        min_lr=min(0.000001, args.lr) if args.lr_policy == "plateau" else None,
     ), indent=2))
     pd.concat([
         part.assign(split=name)
@@ -107,22 +123,29 @@ def main():
             class_mode="categorical",
         )
 
-    model = build(args.size, len(classes))
+    model = build(args.size, len(classes), args.lr, args.loss, args.lr_policy)
     checkpoint = args.out / "best.weights.h5"
+    callbacks = [
+        tf.keras.callbacks.ModelCheckpoint(
+            str(checkpoint), monitor="val_accuracy", mode="max",
+            save_best_only=True, save_weights_only=True,
+        ),
+    ]
+    if args.lr_policy == "plateau":
+        callbacks.append(tf.keras.callbacks.ReduceLROnPlateau(
+            monitor="val_loss", mode="min", factor=0.5, patience=3,
+            min_lr=min(0.000001, args.lr), verbose=1,
+        ))
+    if args.patience:
+        callbacks.append(tf.keras.callbacks.EarlyStopping(
+            monitor="val_accuracy", mode="max", patience=args.patience, verbose=1,
+        ))
+    callbacks.append(tf.keras.callbacks.CSVLogger(str(args.out / "history.csv")))
     model.fit(
         batches(train, True),
         validation_data=batches(val),
         epochs=args.epochs,
-        callbacks=[
-            tf.keras.callbacks.ModelCheckpoint(
-                str(checkpoint),
-                monitor="val_accuracy",
-                mode="max",
-                save_best_only=True,
-                save_weights_only=True,
-            ),
-            tf.keras.callbacks.CSVLogger(str(args.out / "history.csv")),
-        ],
+        callbacks=callbacks,
     )
     model.load_weights(checkpoint)
     test_batches = batches(test)
@@ -150,3 +173,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

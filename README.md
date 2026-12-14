@@ -120,6 +120,43 @@ Kiến trúc này có **5 lớp tích chập**. Các bài Paddy Doctor và Paddy
 
 Đầu ra gồm tên lớp và điểm softmax. Accuracy là tỷ lệ dự đoán đúng trên tập có nhãn, còn điểm softmax mô tả dự đoán của một ảnh.
 
+## Thử cấu hình CNN mới
+
+Cấu hình thử nghiệm đề xuất dùng ảnh 128 × 128, batch 16, tối đa 30 epoch, learning rate ban đầu 0,0003, categorical cross-entropy, tự giảm learning rate và dừng sớm. Cấu hình này cần được đo thực nghiệm; chưa có accuracy mới.
+
+Với dữ liệu và thứ tự train.csv giữ nguyên, chương trình tạo cùng phép chia seed 123 như đối chứng 52,82%. Đối chiếu split.csv giữa hai lần chạy trước khi so sánh.
+
+~~~powershell
+.\.venv\Scripts\python.exe train.py --data "$data" --size 128 --batch 16 --epochs 30 --lr 0.0003 --loss categorical_crossentropy --lr-policy plateau --patience 8 --out cnn_128_tuned
+~~~
+
+Các tùy chọn mới:
+
+| Tham số | Ý nghĩa |
+| --- | --- |
+| --lr 0.0003 | Learning rate ban đầu |
+| --loss categorical_crossentropy | Loss cho bài toán một nhãn đúng trên mỗi ảnh, với nhãn one-hot |
+| --lr-policy plateau | Giảm learning rate một nửa sau 3 epoch val_loss không cải thiện; tối thiểu 0,000001 |
+| --patience 8 | Dừng khi val_accuracy không tăng qua 8 epoch liên tiếp; đặt 0 để tắt |
+
+Chương trình luôn nạp checkpoint có val_accuracy cao nhất trước khi đánh giá test nội bộ. config.json ghi lại các tham số mới. Để tăng cơ hội cải thiện, cấu hình mới thay đổi đồng thời kích thước ảnh và cách tối ưu; kết quả chênh lệch chưa xác định được tác động riêng của từng thay đổi. Với Flatten, ảnh lớn hơn cũng làm tăng số trọng số đầu vào lớp Dense. Hãy kiểm tra Macro-F1 và recall từng lớp ngoài accuracy.
+
+Các giá trị mặc định của CLI vẫn tương ứng với cách tối ưu ban đầu. predict.py nạp được các trọng số mới vì các tùy chọn tối ưu không thay đổi thứ tự tầng. Nếu máy báo thiếu bộ nhớ, giảm --batch xuống 8 và ghi lại thay đổi. Đánh giá cấu hình dựa trên validation; tập test nội bộ đã được xem ở giai đoạn trước nên nên có thêm dữ liệu độc lập cho đánh giá cuối.
+
+### Dùng môi trường và dữ liệu đã cài trên máy nhóm
+
+Nếu đã thực hiện hướng dẫn cũ và clone về C:\\Users\\admin\\NCKH-data-upload, có thể dùng lại Python và bộ ảnh đã giải nén mà không tải lại dữ liệu:
+
+~~~powershell
+cd "$env:USERPROFILE\NCKH-data-upload"
+git pull
+$pythonCNN = "$env:USERPROFILE\Documents\NCKH_PaddyDoctor_20261130_232648\code\PaddyDoctor\.venv\Scripts\python.exe"
+$data = "$env:USERPROFILE\Documents\NCKH_PaddyDoctor_20261130_232648\data"
+& $pythonCNN train.py --data "$data" --size 128 --batch 16 --epochs 30 --lr 0.0003 --loss categorical_crossentropy --lr-policy plateau --patience 8 --out cnn_128_tuned
+~~~
+
+Sau mỗi epoch hãy theo dõi val_accuracy và val_loss. File kết quả mới nằm trong cnn_128_tuned. Mỗi lần chạy chọn tên đầu ra chưa tồn tại.
+
 ## Nguồn tham khảo và điều chỉnh
 
 - [Notebook CNN của tác giả Paddy Doctor](https://github.com/paddydoc/paddy-doctor-dataset/blob/main/cnn.ipynb).
